@@ -134,6 +134,7 @@ typedef struct {
     int dead;                // also set when there is no player, for example between stages
     int hurt;                // blinking after being hit
     int shoes;               // frames of speed shoes left
+    int shield;              // the shield the player has (the game's SH_ value; 0 = none, 2 = whirlwind)
     unsigned flags;          // the game's player flags (PF_...): jumping, spinning and so on
     unsigned short angle;    // the way the player faces; a full circle is 65536
     // Metal Sonic's dash mode, counted in tics: the game's counter (1 a tic at speed 30 or more, up
@@ -160,6 +161,7 @@ static player_state_t player_state(void) {
     s.dead = player->playerstate != PST_LIVE;
     s.hurt = player->powers[pw_flashing] != 0;
     s.shoes = player->powers[pw_sneakers];
+    s.shield = player->powers[pw_shield];
     if (player->charflags & SF_DASHMODE)
         s.dash_tics = (player->dashmode < DASHMODE_MAX ? player->dashmode : DASHMODE_MAX) +
                       UNITS(player->normalspeed - skins[player->skin]->normalspeed) / .2;

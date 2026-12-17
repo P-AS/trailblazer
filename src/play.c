@@ -29,9 +29,9 @@ int main(int argc, char **argv) {
                     (int)leveltime);
         was_exiting = state.exiting;
         if (frame + 1 >= from && frame + 1 <= to)
-            dprintf(1, "%d map %d lt %d pos %.2f %.2f %.2f mom %.2f %.2f %.2f flags %x\n",
+            dprintf(1, "%d map %d lt %d pos %.2f %.2f %.2f mom %.2f %.2f %.2f flags %x shoes %d shield %x\n",
                     frame + 1, gamemap, (int)leveltime, state.x, state.y, state.z, state.momx,
-                    state.momy, state.momz, state.flags);
+                    state.momy, state.momz, state.flags, state.shoes, state.shield);
     }
     dprintf(1, "%d frames, %d inputs outside the legal circle, digest %016llx\n", n, illegal,
             (unsigned long long)chimera_state_digest());
