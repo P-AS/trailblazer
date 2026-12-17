@@ -168,6 +168,9 @@ player is on the `start` frame.
   change them as usual, and they keep holding the buttons the player already holds, so a jump held for a float or a
   spindash being charged can last longer than one step.
 - The movie only has to reach `start`. The first finish is kept whatever its time, and later rounds follow its line.
+- A fourth number on a point, `x y z shoes`, is how many frames of speed shoes the player has there (0 = none). Give it
+  when the route takes a Speed Shoes monitor: otherwise a path that skips the monitor counts as progress, since the
+  line cannot tell. Points without it match any state, as before.
 - Speed shoes are not known on such a line, so states with and without them are compared as if they were the same.
 - Set `goal` to search only part of the stage, up to that many points along the line. The result is saved as `best.bin`.
 

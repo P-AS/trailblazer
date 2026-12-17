@@ -65,8 +65,8 @@ static int finished(const player_state_t *state, double line_pos) {
 
 // Speed shoes make such a difference that a state with them and one without cannot be compared.
 // They may run out a little earlier or later than in the movie, so near the end both count as the
-// same. A line read from a file (see load_line_file) does not know about shoes: its points have
-// `shoes` set to -1, and then any state counts as the same.
+// same. A line read from a file (see load_line_file) knows about shoes only if its points have a
+// fourth number; otherwise their `shoes` is -1, and then any state counts as the same.
 static int same_shoes(const player_state_t *a, const player_state_t *b) {
     enum { MARGIN = 70 }; // frames
     if (a->shoes < 0 || b->shoes < 0) return 1;
@@ -76,7 +76,9 @@ static int same_shoes(const player_state_t *a, const player_state_t *b) {
 // Reads a line to follow from a text file instead of taking it from a movie, for a stage that has
 // no movie yet. The file has one point for every frame: "x y z" in map units, one line each, such
 // as the positions of a ghost (a replay of someone else's run). Empty lines and lines starting with
-// '#' are skipped.
+// '#' are skipped. A fourth number, if given, is how many frames of speed shoes are left at that
+// point (0 = none). With it, a state without shoes cannot pass the place where the line has them:
+// a route that skips a Speed Shoes monitor does not look like progress.
 //
 // Only the points are used. The input of every point is made up: forward 50 toward the next point,
 // no buttons. Attempts change it as they would change a movie's inputs, so jumps and spins are
@@ -92,9 +94,11 @@ static int load_line_file(const char *path) {
     while (n < MAX_LINE - 1 && fgets(text, sizeof text, file)) {
         player_state_t *point = &guide->line[n].state;
         memset(&guide->line[n], 0, sizeof guide->line[n]);
-        if (text[0] == '#' || sscanf(text, "%lf %lf %lf", &point->x, &point->y, &point->z) != 3)
-            continue;
-        point->shoes = -1;
+        int shoes, fields = text[0] == '#' ? 0
+                                         : sscanf(text, "%lf %lf %lf %d", &point->x, &point->y,
+                                                  &point->z, &shoes);
+        if (fields < 3) continue;
+        point->shoes = fields == 4 ? shoes : -1;
         n++;
     }
     fclose(file);
