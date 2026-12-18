@@ -4,7 +4,7 @@
 export CORE MINIBOX
 
 TOOLS = build/route build/scatter build/boss build/play build/shot
-HEADERS = $(wildcard src/*.h)
+HEADERS = $(wildcard src/*.h src/*/*.h)
 LINK = $(HEADERS) scripts/link.sh build/core.sh
 
 all: $(TOOLS)

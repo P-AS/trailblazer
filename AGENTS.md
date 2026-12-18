@@ -43,6 +43,8 @@ must make sense to them, not only to an AI model or to whoever wrote them.
 ## Layout
 
 - `src/route.c`, `src/scatter.c`, `src/boss.c`, `src/play.c`: the tools.
+- `src/boss/`: what `boss` knows about fights. `fight.h`: what they share and what each must provide (`fight_t`).
+  `plans.h`: the plans every fight uses. `gfz3.h`, `thz3.h`: one boss each.
 - `src/line.h`: the movie's line, how far along it a state is, and what to try next, for `route` and `scatter`.
   `src/archive.h`: `scatter`'s memory of states.
 - `src/engine.h`: starts the game, plays a frame, reads the player. `src/snap.h`: the savestate.

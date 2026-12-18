@@ -12,7 +12,7 @@ and loads a savestate in about 0.1 ms.
 |---|---|
 | `route` | The fastest way along a stage, starting from a movie that already finishes it |
 | `scatter` | The same job as `route`, searched in another way. `route` has done better so far |
-| `boss` | The fastest way to land every hit on the Egg Mobile (Greenflower 3) and press the capsule |
+| `boss` | The fastest way to land every hit on a boss (Greenflower 3 or Techno Hill 3) and press the capsule |
 | `play` | Plays a movie from power-on without savestates: when each stage starts and ends, and whether every input is legal |
 | `shot` | A screenshot of a movie on one frame, as a PNG, without opening Chimera |
 
@@ -238,11 +238,12 @@ defaults may not be the best.
 
 ## How `boss` works
 
-It is made for one fight: Metal Sonic against the Egg Mobile in Greenflower 3. It searches one hit at a time:
+It is made for Metal Sonic. The setting `fight` says which boss: `gfz3`, the Egg Mobile in Greenflower 3, or `thz3`, the
+Egg Slimer in Techno Hill 3. It searches one hit at a time:
 
 1. Start from the states kept after the hit before.
 2. For `seconds` seconds, try random plans for the next hit. Most are the same idea with other numbers: land, brake,
-   charge a spindash until the boss has picked a side, then jump into him.
+   charge a spindash until it is clear where the boss will be, then jump into him.
 3. Keep the states right after the fastest hits, at most 600 (`beam`).
 
 The search for one hit is called a **level**: level 1 is the first hit, and with 8 hits, level 9 is the press of the
@@ -251,7 +252,7 @@ capsule's button.
 **Slack**: the fastest hit can leave Metal in a bad place for the next one. So hits that come a few frames later than the
 fastest are kept too. `slack` says how many frames later, for every hit.
 
-**Getting the boss stuck** (`pin=1`): after a hit he flies about 300 map units away. If a wall or a step in the floor
+**Getting the boss stuck** (`pin=1`, only in Greenflower 3): after a hit he flies about 300 map units away. If a wall or a step in the floor
 stops him, he stays there, and the next hit can come after 39 frames instead of 42 or more. So after every hit, the search
 measures his **room**: how far he can fly before something stops him, in the direction where that is shortest. The beam is
 divided into five shares by that distance: up to 20, 80, 160 and 280 map units, and more. Without this, early hits out in
@@ -267,19 +268,25 @@ fourth hit more time. Use the same build, movie and `start` for both.
 | Setting | Default | What it does |
 |---|---|---|
 | `work`, `movie`, `out`, `start`, `workers` | | As in `route`. The movie only has to reach the stage, but must have at least one frame after `start` |
+| `fight` | gfz3 | Which boss: `gfz3` or `thz3`. The defaults below marked with * are those of `gfz3`; every fight has its own |
 | `seconds` | 150 | How long to search for each hit. A list such as `900,900,1200` gives every level its own time; the last number also counts for the levels after it |
-| `slack` | 10,8,7,6,5,4,4,3 | See above, one number per hit |
+| `slack` | 10,8,7,6,5,4,4,3* | See above, one number per hit |
 | `beat` | 0 | The frame of a capsule press you want to beat. States that are already too late for that are dropped. 0: off |
-| `gap`, `capsule_wait` | 39, 172 | What `beat` counts with: the fewest frames from one hit to the next, and from the last hit to the capsule |
+| `gap`, `capsule_wait` | 39, 172* | What `beat` counts with: the fewest frames from one hit to the next, and from the last hit to the capsule |
 | `pin` | 0 | 1: also try to get the boss stuck, see above. 0: only look for early hits |
 | `jump`, `jump_speed` | 0, 25 | The share of new plans that only jump, without stopping to charge a spindash, from 0 to 1. They are used when Metal moves at no more than `jump_speed` map units per frame after the hit |
 | `from`, `to` | 1, the capsule | The first and last level to search |
 | `ties` | 0 | 1: also save the other capsule presses on the best frame, as `tie2.bin`, `tie3.bin` and so on, to pick from. They are the kept states, so no two are the same |
-| `hits` | 8 | Hits the boss takes |
+| `hits` | 8* | Hits the boss takes |
 | `beam` | 600 | States kept per level, at most 600 |
-| `capsule_x`, `capsule_y` | 4480, 3712 | Where the capsule's button is, in map units |
+| `capsule_x`, `capsule_y` | 4480, 3712* | Where the capsule's button is, in map units |
 | `reuse_local`, `reuse_global` | 0.2, 0.2 | The share of plans that are changed copies of one that worked from the same state, or from any state on this level. The rest are new |
 | `quantize_position`, `quantize_momentum` | 8, 1 | As in `route` |
+
+**Adding a boss**: what the fights share is in `src/boss/fight.h` (steering, landing a hit) and `src/boss/plans.h` (the
+plans). What is special about one boss is in his own file, such as `src/boss/thz3.h`: how long he cannot be hit, where he
+will be when he can be hit again, and how to land the first hit. Write such a file and add its fight to `FIGHTS` in
+`src/boss.c`.
 
 ## Discord status
 
