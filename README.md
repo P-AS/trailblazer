@@ -153,6 +153,7 @@ yet: a lead can disappear at the next jump. Only the finish counts.
 | `speed_weight` | 4 | How much speed counts in the reward. With 4, being 10% faster than the movie counts like being 0.4 frames ahead |
 | `dev_weight` | 0 | How many frames the reward drops for every 100 map units from the line |
 | `explore` | 0.3 | The share of attempts that run for a point further on, from 0 to 1 |
+| `buttons` | 1 | 0: attempts never press Jump or Spin (for a plain run where jumping only loses time) |
 | `quantize_position`, `quantize_momentum` | 16, 2 | What position (map units) and momentum (map units per frame) are rounded to when looking for duplicates. Larger numbers make more states count as the same |
 | `dash_weight` | 0 | How much Metal Sonic's dash mode counts in the reward: this many frames for every 100 **dash tics**. Dash tics are the game's dash counter (up to 108; dash mode starts at 105) plus the ground tics in dash mode that raised his top speed (0.2 a tic, from 36 to 72, so up to 180). With 6, reaching dash mode counts like being about 6 frames ahead. Use it where the route needs dash mode later, so that states which lose it are not kept |
 | `line` | none | A text file with a line to follow, for a stage that has no movie yet. See below |
@@ -210,7 +211,7 @@ It does not end by itself. Set `seconds`, or `patience` to stop when nothing fas
 finish is saved at once.
 
 It can use the same settings file as `route`. These settings mean the same: `work`, `movie`, `out`, `start`, `goal`,
-`chunk`, `workers`, `max_dev`, `z_weight`, `speed_weight`, `dev_weight`, `dash_weight`, `explore`, `quantize_position` and
+`chunk`, `workers`, `max_dev`, `z_weight`, `speed_weight`, `dev_weight`, `dash_weight`, `explore`, `buttons`, `quantize_position` and
 `quantize_momentum`. It ignores `beam`, `trials`, `rounds` and `per_parent`. Its own:
 
 | Setting | Default | What it does |

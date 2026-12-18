@@ -33,7 +33,7 @@ static guide_t *guide;
 
 // The settings both searches have. README.md explains each of them.
 static struct {
-    int chunk, goal;
+    int chunk, goal, buttons;
     double z_weight, speed_weight, dev_weight, dash_weight, explore, round_position, round_momentum;
 } line_opt;
 
@@ -46,6 +46,7 @@ static void line_settings(config_t *c) {
     line_opt.dev_weight = cfg_num(c, "dev_weight", 0);
     line_opt.dash_weight = cfg_num(c, "dash_weight", 0);
     line_opt.explore = cfg_num(c, "explore", .3);
+    line_opt.buttons = cfg_num(c, "buttons", 1);
     line_opt.round_position = cfg_num(c, "quantize_position", 16);
     line_opt.round_momentum = cfg_num(c, "quantize_momentum", 2);
 }
@@ -263,6 +264,8 @@ static input_t plan_input(const plan_t *plan, const player_state_t *state, doubl
             int bit = button ? B_SPIN : B_JUMP;
             buttons = plan->press[button] ? buttons | bit : buttons & ~bit;
         }
+    if (!line_opt.buttons) // buttons = 0: never press Jump or Spin (a plain run, e.g. to the sign)
+        buttons = 0;
     if (plan->forward >= 0) {
         side = side * plan->forward / 50;
         forward = forward * plan->forward / 50;
