@@ -274,6 +274,8 @@ fourth hit more time. Use the same build, movie and `start` for both.
 | `beat` | 0 | The frame of a capsule press you want to beat. States that are already too late for that are dropped. 0: off |
 | `gap`, `capsule_wait` | 39, 172* | What `beat` counts with: the fewest frames from one hit to the next, and from the last hit to the capsule |
 | `pin` | 0 | 1: also try to get the boss stuck, see above. 0: only look for early hits |
+| `open_cost` | 2 | With `pin`: how many frames you expect to lose on the next hit if the boss has more than 160 map units of room. `beat` drops states by it. 0: drop only what is certainly too late |
+| `any_seed` | 0 | 1: each fight may start with any random seed, which is printed at the end. A movie cannot choose its seed, so this only shows what other luck could give. To use it, the stages before must leave that seed behind |
 | `jump`, `jump_speed` | 0, 25 | The share of new plans that only jump, without stopping to charge a spindash, from 0 to 1. They are used when Metal moves at no more than `jump_speed` map units per frame after the hit |
 | `from`, `to` | 1, the capsule | The first and last level to search |
 | `ties` | 0 | 1: also save the other capsule presses on the best frame, as `tie2.bin`, `tie3.bin` and so on, to pick from. They are the kept states, so no two are the same |

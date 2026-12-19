@@ -25,6 +25,8 @@ typedef struct {
     int parent;      // the state it came from: its number in the beam of the level before
     uint64_t key;    // states with the same key count as the same
     int room;        // how far the boss can fly before he is stopped, see boss_room()
+    int slow;        // 1: he can be hit again one frame later than after the other kind of hit
+    UINT32 seed;     // with `any_seed`: the game's random seed on the start frame
     input_t inputs[MAX_INPUTS];
 } result_t;
 
@@ -58,7 +60,8 @@ typedef struct {
 
 // The settings. README.md explains each of them.
 static struct {
-    int start, workers, beam, hits, from, to, beat, gap, capsule_wait, pin, ties;
+    int start, workers, beam, hits, from, to, beat, gap, capsule_wait, pin, ties, any_seed,
+        open_cost;
     double seconds[MAX_LEVEL], cap_x, cap_y, round_position, round_momentum, reuse_local,
         reuse_global, jump, jump_speed;
 } opt;
@@ -77,12 +80,13 @@ typedef struct {
 // ---- what is special about one boss ------------------------------------------------------------
 
 typedef struct {
-    const char *name;    // the setting `fight`
-    int map;             // the stage's map number
-    mobjtype_t type;     // the boss, as an object of the game
-    int hits;            // hits he takes
-    int safe;            // frames after a hit until he can be hit again
-    int gap;             // the fewest frames from one hit to the next, for `beat`
+    const char *name; // the setting `fight`
+    int map;          // the stage's map number
+    mobjtype_t type;  // the boss, as an object of the game
+    int hits;         // hits he takes
+    int safe;         // frames after a hit until he can be hit again
+    int gap;          // the fewest frames from one hit to the next, for `beat`
+    int pain; // length of the state a hit puts him in, see slow_hit(); 0 if it does not matter
     int plan_frames;     // frames a plan has to land its hit
     int capsule_wait;    // frames from the last hit to the capsule, for `beat`
     double cap_x, cap_y; // where the capsule's button is, in map units
@@ -119,6 +123,15 @@ static mobj_t *boss(void) {
     for (thinker_t *th = thlist[THINK_MOBJ].next; th && th != &thlist[THINK_MOBJ]; th = th->next)
         if (!th->removing && ((mobj_t *)th)->type == fight->type) return (mobj_t *)th;
     return NULL;
+}
+
+// There are two kinds of hits. Every frame the boss takes his turn first, then Metal. If Metal
+// moves into him, the boss only starts to count down his pain on the next frame. If Metal already
+// touches him when he takes his turn, for example when he stops flashing, he counts this frame too,
+// and can be hit again one frame sooner. Call this right after a hit; 1 means the slower kind.
+static int slow_hit(void) {
+    mobj_t *egg = boss();
+    return fight->pain && egg && egg->health > 0 && egg->tics >= fight->pain;
 }
 
 // Too late to be kept on this level, so the attempt can stop.

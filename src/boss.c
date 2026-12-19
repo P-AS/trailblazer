@@ -18,6 +18,10 @@
 // the floor stops him when he flies away, he stays there, and the next hit can come sooner. See
 // "getting him stuck" below.
 //
+// With `any_seed`, it may also choose the game's random seed on the start frame. A movie cannot do
+// that by itself, so this only shows what a fight could be with other luck, and with which seed. To
+// use it, the stages before have to leave that seed behind.
+//
 // With `beat`, the frame of a capsule press you want to beat, states that are already too late for
 // that are dropped. After every level the kept states are saved in `out`. `to` stops after a level,
 // and a later search can go on from there with `from`.
@@ -27,6 +31,7 @@
 #include <stddef.h>
 #include <sys/wait.h>
 #include "engine.h"
+#include "m_random.h" // P_SetRandSeed()
 #include "config.h"
 #include "presence.h"
 #include "boss/plans.h"
@@ -49,9 +54,9 @@ static const fight_t *const FIGHTS[] = {&GFZ3, &THZ3};
 #define BANDS 5
 static const int BAND[BANDS] = {20, 80, 160, 280, ROOM_LIMIT}; // the most room in each band
 // About how many frames later than the earliest possible the next hits come, by band. From fights
-// that were searched before: 39 frames from hit to hit when he is stuck, 40 after 120 units, 42 or
-// more in the open.
-static const int BAND_COST[BANDS] = {0, 1, 1, 3, 3};
+// that were searched before: none when something stops him within 160 units, 2 or more in the open.
+// It is an estimate; the setting `open_cost` changes the 2.
+static const int IN_OPEN[BANDS] = {0, 0, 0, 1, 1};
 
 static int band_of(int room) {
     int band = 0;
@@ -62,6 +67,12 @@ static int band_of(int room) {
 
 // ---- workers -----------------------------------------------------------------------------------
 
+// The frame of a hit, one more if it was the slower kind. Hits are compared by this, because the
+// next one can only come when the boss can be hit again.
+static int counted(const result_t *result) {
+    return result->frame + result->slow;
+}
+
 // Offers a state after a hit for the next level. The pool has MAX_BEAM groups of places. A group
 // belongs to one parent, and the parent's fastest results stay there: 10, or with `pin` 4 for each
 // band. With fewer parents than groups, each parent gets several, so that the next level still has
@@ -69,6 +80,7 @@ static int band_of(int room) {
 static void keep(result_t *result, int parent) {
     player_state_t state = player_state();
     result->frame = g_frame;
+    result->slow = slow_hit();
     result->parent = parent;
     result->key = hash_mix(hash_mix(hash_mix(7, quantize(state.x, opt.round_position)),
                                     quantize(state.y, opt.round_position)),
@@ -81,6 +93,7 @@ static void keep(result_t *result, int parent) {
         // the same place for Metal means little if the boss is somewhere else
         result->key = hash_mix(hash_mix(result->key, quantize(UNITS(egg->x), 16)),
                                quantize(UNITS(egg->y), 16));
+    if (opt.any_seed) result->key = hash_mix(result->key, result->seed & 7); // the luck differs
     if (opt.pin) {
         result->room =
             team->level < opt.hits ? fight->room() : 0; // after the last hit it is no use
@@ -94,16 +107,16 @@ static void keep(result_t *result, int parent) {
     for (int i = 0; i < size; i++) {
         if (places[i].ok && places[i].key == result->key) {
             // the same result again: only a faster one counts
-            if (places[i].frame <= result->frame) return;
+            if (counted(&places[i]) <= counted(result)) return;
             worst = &places[i];
             break;
         }
         if (worst && !worst->ok) continue;
-        if (!worst || !places[i].ok || places[i].frame > worst->frame ||
-            (places[i].frame == worst->frame && (random_bits() & 1)))
+        if (!worst || !places[i].ok || counted(&places[i]) > counted(worst) ||
+            (counted(&places[i]) == counted(worst) && (random_bits() & 1)))
             worst = &places[i];
     }
-    if (worst->ok && worst->frame < result->frame) return;
+    if (worst->ok && counted(worst) < counted(result)) return;
     worst->ok = 0;
     __sync_synchronize();
     memcpy(&worst->frame, &result->frame, offsetof(result_t, inputs) - offsetof(result_t, frame));
@@ -114,7 +127,7 @@ static void keep(result_t *result, int parent) {
 
 // The frame of the hit, plus what it costs later if the boss is not stuck.
 static int expected(const result_t *result) {
-    return result->frame + (opt.pin ? BAND_COST[band_of(result->room)] : 0);
+    return counted(result) + (opt.pin ? opt.open_cost * IN_OPEN[band_of(result->room)] : 0);
 }
 
 // Which of the kept states to go on from: any of them, or sometimes one that already led to a fast
@@ -145,6 +158,8 @@ static int pick_parent(void) {
 // plan from it. `from` is NULL on the first level, which starts from the start frame.
 static void attempts(const result_t *from, int parent, result_t *result) {
     int level = team->level, inputs_before = from ? from->count : 0;
+    result->seed = from ? from->seed : 0;
+    if (from && opt.any_seed) P_SetRandSeed(from->seed);
     for (int i = 0; i < inputs_before; i++)
         play_frame(from->inputs[i]);
     if (from && g_frame != from->frame) _exit(3);
@@ -157,6 +172,7 @@ static void attempts(const result_t *from, int parent, result_t *result) {
     }
     for (int tries = level == 1 ? 100000 : 3000; tries && !team->stop; tries--) {
         result->count = inputs_before;
+        if (!from && opt.any_seed) P_SetRandSeed(result->seed = (UINT32)random_bits());
         int hit = level == CAPSULE     ? plan_capsule(result)
                   : level == 1         ? fight->open(result)
                   : random_bits() % 12 ? plan_spindash(result)
@@ -213,7 +229,7 @@ static int keep_until(int level, int band, int best) {
     int latest = best + team->slack[level];
     int needed =
         opt.beat - 1 - (level < CAPSULE ? opt.capsule_wait + opt.gap * (opt.hits - level) : 0);
-    if (opt.pin && level < opt.hits) needed -= BAND_COST[band];
+    if (opt.pin && level < opt.hits) needed -= opt.open_cost * IN_OPEN[band];
     return opt.beat && needed < latest ? needed : latest;
 }
 
@@ -237,7 +253,8 @@ static int select_beam(int level, selection_t *selected) {
     for (int i = 0; i < POOL; i++) {
         if (!team->pool[i].ok) continue;
         int band = band_of(team->pool[i].room);
-        if (team->pool[i].frame < selected->best[band]) selected->best[band] = team->pool[i].frame;
+        if (counted(&team->pool[i]) < selected->best[band])
+            selected->best[band] = counted(&team->pool[i]);
         selected->at_best += team->pool[i].frame == team->best;
         sorted[count++] = &team->pool[i];
     }
@@ -253,8 +270,8 @@ static int select_beam(int level, selection_t *selected) {
         for (int i = 0; i < count && kept < opt.beam; i++) {
             if (!sorted[i]) continue;
             int band = band_of(sorted[i]->room), best = selected->best[band];
-            int latest = keep_until(level, band, best), after = sorted[i]->frame - best;
-            if (sorted[i]->frame > latest || after >= 64) continue;
+            int latest = keep_until(level, band, best), after = counted(sorted[i]) - best;
+            if (counted(sorted[i]) > latest || after >= 64) continue;
             int quota = opt.beam / bands / (latest - best + 1);
             if (!pass && on_frame[band][after] >= (quota ? quota : 1)) continue;
             int duplicate = 0;
@@ -403,7 +420,9 @@ int main(int argc, char **argv) {
     opt.beat = cfg_num(&config, "beat", 0);
     opt.gap = cfg_num(&config, "gap", fight->gap);
     opt.pin = cfg_num(&config, "pin", 0);
+    opt.open_cost = cfg_num(&config, "open_cost", 2);
     opt.ties = cfg_num(&config, "ties", 0);
+    opt.any_seed = cfg_num(&config, "any_seed", 0);
     opt.jump = cfg_num(&config, "jump", 0);
     opt.jump_speed = cfg_num(&config, "jump_speed", 25);
     opt.capsule_wait = cfg_num(&config, "capsule_wait", fight->capsule_wait);
@@ -462,6 +481,7 @@ int main(int argc, char **argv) {
     }
     const result_t *best = &team->beam[CAPSULE][0];
     printf("result: frame %d (%d frames), %ld trials\n", best->frame, best->count, trials);
+    if (opt.any_seed) printf("seed: %u on frame %d\n", best->seed, opt.start);
     if (!save_inputs(out, best->inputs, best->count)) return 1;
     // with `ties`: every other kept press on the same frame too, as tie2.bin, tie3.bin and so on
     for (int i = 1, n = 1; opt.ties && i < team->kept_states[CAPSULE]; i++) {
@@ -470,6 +490,7 @@ int main(int argc, char **argv) {
         char name[32];
         snprintf(name, sizeof name, "tie%d.bin", ++n);
         if (!save_inputs_as(out, name, tie->inputs, tie->count)) return 1;
+        if (opt.any_seed) printf("seed of %s: %u\n", name, tie->seed);
     }
     fflush(stdout);
     _exit(0);

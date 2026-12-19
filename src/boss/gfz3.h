@@ -75,6 +75,7 @@ static const fight_t GFZ3 = {
     .hits = 8,
     .safe = 39,
     .gap = 39,
+    .pain = 24,
     .plan_frames = 64,
     .capsule_wait = 172,
     .cap_x = 4480,
