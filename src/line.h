@@ -96,8 +96,8 @@ static int load_line_file(const char *path) {
         player_state_t *point = &guide->line[n].state;
         memset(&guide->line[n], 0, sizeof guide->line[n]);
         int shoes, fields = text[0] == '#' ? 0
-                                         : sscanf(text, "%lf %lf %lf %d", &point->x, &point->y,
-                                                  &point->z, &shoes);
+                                           : sscanf(text, "%lf %lf %lf %d", &point->x, &point->y,
+                                                    &point->z, &shoes);
         if (fields < 3) continue;
         point->shoes = fields == 4 ? shoes : -1;
         n++;
@@ -215,6 +215,7 @@ typedef struct {
     int press[2];           // -1: as in the movie. 0: not pressed. 1: pressed
     int from[2], length[2]; // the frames this is for
     int forward;            // how hard to push, 0 to 50. -1: as in the movie
+    int curl;               // 1: use the diagonal push while curled up in the air
 } plan_t;
 
 // Makes a random plan. The turns go from tiny to large: near a good movie a small change helps most
@@ -233,6 +234,7 @@ static plan_t new_plan(void) {
         plan.from[button] = random_int(0, line_opt.chunk - 1);
         plan.length[button] = random_int(1, line_opt.chunk);
     }
+    plan.curl = chance(.5);
     plan.forward = chance(.06) ? (chance(.5) ? 0 : random_int(0, 50)) : -1;
     return plan;
 }
@@ -270,6 +272,9 @@ static input_t plan_input(const plan_t *plan, const player_state_t *state, doubl
         side = side * plan->forward / 50;
         forward = forward * plan->forward / 50;
     }
+    // The movie may already push sideways there, so this goes by where its stick points.
+    if (plan->curl && curled_in_air(state) && (forward || side))
+        return push_toward(state, dir - atan2(side, forward), hypot(forward, side), buttons);
     return input_toward(state, dir, forward, side, buttons);
 }
 

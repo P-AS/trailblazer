@@ -162,35 +162,9 @@ static double steer(const move_t *metal, double dir, double keep) {
     return push;
 }
 
-// The turn that makes him face `dir` on this frame.
-static short turn_to(const move_t *metal, double dir) {
-    int angle = (int)floor(dir / (2 * M_PI) * 65536 + .5) & 65535;
-    return (short)(metal->now.angle - angle);
-}
-
 // The input that pushes toward `dir`. `forward` is how hard, 0 to 50.
-//
-// Curled up in the air, as after a jump out of a spindash, the game ignores forward while he moves
-// within 45 degrees of where he faces. So he normally cannot get faster there. He can if he faces
-// a little more than 45 degrees beside his way and pushes diagonally: forward then counts for 1/8
-// and sideways for 1/16 of the push on the ground, about 0.3 map units per frame more every frame.
 static input_t push(const move_t *metal, double forward, double dir, int jump, int spin) {
-    double hard = forward < 0 ? 0 : forward > 50 ? 50 : forward;
-    input_t input = {(int)(hard + .5), 0, turn_to(metal, dir), 0,
-                     (jump ? B_JUMP : 0) | (spin ? B_SPIN : 0)};
-    double way = atan2(metal->now.momy, metal->now.momx), beside = remainder(dir - way, 2 * M_PI);
-    const double EDGE = 45.5 * M_PI / 180;
-    if ((metal->now.flags & (PF_SPINNING | PF_THOKKED | PF_STARTDASH)) == PF_SPINNING &&
-        !metal->now.ground && metal->now.speed > 1 && fabs(beside) < EDGE) {
-        // face to the left of his way when `dir` is there, otherwise to the right
-        int left = beside >= 0 ? 1 : -1;
-        double off = EDGE - fabs(beside); // from where he faces to `dir`
-        double ahead = cos(off) / 8, across = sin(off) / 16, length = hypot(ahead, across);
-        input.forward = (int)(hard * ahead / length);
-        input.side = left * (int)(hard * across / length);
-        input.turn = turn_to(metal, way + left * EDGE);
-    }
-    return input;
+    return push_toward(&metal->now, dir, forward, (jump ? B_JUMP : 0) | (spin ? B_SPIN : 0));
 }
 
 // The input that brings the momentum as close as possible to (vx, vy).

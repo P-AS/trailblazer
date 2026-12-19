@@ -134,9 +134,9 @@ typedef struct {
     int dead;                // also set when there is no player, for example between stages
     int hurt;                // blinking after being hit
     int shoes;               // frames of speed shoes left
-    int shield;              // the shield the player has (the game's SH_ value; 0 = none, 2 = whirlwind)
-    unsigned flags;          // the game's player flags (PF_...): jumping, spinning and so on
-    unsigned short angle;    // the way the player faces; a full circle is 65536
+    int shield;     // the shield the player has (the game's SH_ value; 0 = none, 2 = whirlwind)
+    unsigned flags; // the game's player flags (PF_...): jumping, spinning and so on
+    unsigned short angle; // the way the player faces; a full circle is 65536
     // Metal Sonic's dash mode, counted in tics: the game's counter (1 a tic at speed 30 or more, up
     // to 108; dash mode starts at 105), plus the ground tics in dash mode that raised his top speed
     // (0.2 a tic, from 36 up to 72: up to 180 more). 0 for a character without dash mode.
@@ -166,6 +166,36 @@ static player_state_t player_state(void) {
         s.dash_tics = (player->dashmode < DASHMODE_MAX ? player->dashmode : DASHMODE_MAX) +
                       UNITS(player->normalspeed - skins[player->skin]->normalspeed) / .2;
     return s;
+}
+
+// Is the player curled up in the air, as after a jump out of a spindash?
+static int curled_in_air(const player_state_t *s) {
+    return !s->ground && (s->flags & (PF_SPINNING | PF_THOKKED | PF_STARTDASH)) == PF_SPINNING;
+}
+
+// The input that pushes toward `dir` (radians), `hard` is 0 to 50, with the diagonal push.
+//
+// Curled up in the air, the game ignores forward while the player moves within 45 degrees of where
+// he faces. So he normally cannot get faster there. He can if he faces a little more than 45
+// degrees beside his way and pushes diagonally: forward then counts for 1/8 and sideways for 1/16
+// of the push on the ground. For Metal Sonic that is about 0.3 map units per frame more, every
+// frame. Anywhere else this is a plain push forward.
+static input_t push_toward(const player_state_t *s, double dir, double hard, int buttons) {
+    const double EDGE = 45.5 * M_PI / 180;
+    double face = dir, way = atan2(s->momy, s->momx), beside = remainder(dir - way, 2 * M_PI);
+    hard = hard < 0 ? 0 : hard > 50 ? 50 : hard;
+    int forward = (int)(hard + .5), side = 0;
+    if (curled_in_air(s) && s->speed > 1 && fabs(beside) < EDGE) {
+        // face to the left of his way when `dir` is there, otherwise to the right
+        int left = beside >= 0 ? 1 : -1;
+        double off = EDGE - fabs(beside); // from where he faces to `dir`
+        double ahead = cos(off) / 8, across = sin(off) / 16, length = hypot(ahead, across);
+        forward = (int)(hard * ahead / length);
+        side = left * (int)(hard * across / length);
+        face = way + left * EDGE;
+    }
+    int angle = (int)floor(face / (2 * M_PI) * 65536 + .5) & 65535;
+    return (input_t){forward, side, (short)(s->angle - angle), 0, buttons};
 }
 
 // ---- random numbers ----------------------------------------------------------------------------
