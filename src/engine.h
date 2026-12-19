@@ -133,6 +133,7 @@ typedef struct {
     int exiting;             // has finished the stage
     int dead;                // also set when there is no player, for example between stages
     int hurt;                // blinking after being hit
+    int wall;                // a wall, railing or solid object stopped him on this frame
     int shoes;               // frames of speed shoes left
     int shield;     // the shield the player has (the game's SH_ value; 0 = none, 2 = whirlwind)
     unsigned flags; // the game's player flags (PF_...): jumping, spinning and so on
@@ -160,6 +161,7 @@ static player_state_t player_state(void) {
     s.exiting = player->exiting != 0;
     s.dead = player->playerstate != PST_LIVE;
     s.hurt = player->powers[pw_flashing] != 0;
+    s.wall = player->powers[pw_pushing] == 3; // set when he slides along something, then runs out
     s.shoes = player->powers[pw_sneakers];
     s.shield = player->powers[pw_shield];
     if (player->charflags & SF_DASHMODE)

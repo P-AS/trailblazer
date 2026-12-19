@@ -36,6 +36,7 @@ typedef struct {
     int start, workers, beam, per_parent, batch, rounds;
     long trials;
     double max_dev;
+    int avoid_walls;
 } options_t;
 
 // The result of one attempt. It holds only its own few inputs; the ones before are in its parent.
@@ -52,10 +53,11 @@ typedef struct {
 
 // What all workers share.
 typedef struct {
-    volatile long jobs;            // jobs handed out in this step
-    volatile long trials;          // attempts made in this step
-    volatile long died, hurt, far; // attempts given up, by reason; far: over max_dev from the line
-    volatile int lock;             // 1 while a worker writes the fastest finish
+    volatile long jobs;   // jobs handed out in this step
+    volatile long trials; // attempts made in this step
+    // attempts given up, by reason; far: over max_dev from the line; walls: see `avoid_walls`
+    volatile long died, hurt, far, walls;
+    volatile int lock; // 1 while a worker writes the fastest finish
     volatile int errors;
     volatile int wins; // attempts that finished
     long dropped;      // results lost because the table was full
@@ -123,6 +125,10 @@ static void attempt(result_t *result, const result_t *from, int parent, int fram
         state = player_state();
         if (state.dead || (state.hurt && !replay)) {
             __sync_fetch_and_add(state.dead ? &team->died : &team->hurt, 1);
+            return;
+        }
+        if (state.wall && opt.avoid_walls && !replay) {
+            __sync_fetch_and_add(&team->walls, 1);
             return;
         }
         line_pos = progress(&state, line_pos, &line_dist);
@@ -300,7 +306,8 @@ static const char *details_text(void) {
 // fastest finish to `out` and returns how many, or 0 if nothing finished.
 static int search(int round, input_t *out) {
     memset(&beam[0][0], 0, sizeof(result_t));
-    beam[0][0].is_movie = !line_from_file; // a line from a file has no inputs to replay
+    // a line from a file has no inputs to replay, and the movie's own may touch walls
+    beam[0][0].is_movie = !line_from_file && !opt.avoid_walls;
     team->kept_states[0] = 1;
     team->win_score = 1e9;
     team->wins = 0;
@@ -309,7 +316,7 @@ static int search(int round, input_t *out) {
         double began = now();
         dedup_clear(&results);
         team->step = step;
-        team->jobs = team->trials = team->died = team->hurt = team->far = 0;
+        team->jobs = team->trials = team->died = team->hurt = team->far = team->walls = 0;
         long job_count = (opt.trials + opt.batch - 1) / opt.batch;
         if (job_count < team->kept_states[step]) job_count = team->kept_states[step];
         for (int i = 0; i < opt.workers; i++)
@@ -338,9 +345,10 @@ static int search(int round, input_t *out) {
                 printf(" <%.0f: %.2f", BAND[band], selected.best[band]);
             else if (selected.kept[band])
                 printf(" more: %.2f", selected.best[band]);
-        printf("; %ld trials, %.0f%% died, %.0f%% hurt, %.0f%% too far, %ld dropped, %.1fs\n",
+        printf("; %ld trials, %.0f%% died, %.0f%% hurt, %.0f%% too far, %.0f%% touched a wall, %ld "
+               "dropped, %.1fs\n",
                team->trials, team->died / percent, team->hurt / percent, team->far / percent,
-               *results.dropped, now() - began);
+               team->walls / percent, *results.dropped, now() - began);
         fflush(stdout);
         char state[128];
         snprintf(state, sizeof state, "best: finish on frame %d, step %d at frame %d", best_finish,
@@ -382,6 +390,7 @@ int main(int argc, char **argv) {
     opt.trials = cfg_num(&config, "trials", 400000);
     opt.rounds = cfg_num(&config, "rounds", 1);
     opt.max_dev = cfg_num(&config, "max_dev", 500);
+    opt.avoid_walls = cfg_num(&config, "avoid_walls", 0);
     line_settings(&config);
     presence_start(&presence, cfg_str(&config, "discord", NULL));
     stage_name = cfg_str(&config, "discord_stage", NULL);
