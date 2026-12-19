@@ -150,6 +150,7 @@ yet: a lead can disappear at the next jump. Only the finish counts.
 | `workers` | all threads | How many searches run at the same time |
 | `max_dev` | 500 | Attempts further than this from the movie's line are given up, in map units |
 | `avoid_walls` | 0 | 1: give up attempts that touch a wall, a railing or another solid object, for a run that looks clean. The movie's own inputs are then not used, only its line |
+| `awake` | 0 | For stages with thousands of objects, where a search is slow: only objects up to this many map units from the line keep acting, and seaweed, bubbles, rings and unmoving spikes do not act at all. The player still runs into all of them. 3000 is a good value. Enemies that move at random can act differently, because the sleeping objects draw no random numbers, so always play the result with `play`, where everything acts. 0: everything acts |
 | `z_weight` | 0.5 | How much height counts in that distance: 0 not at all, 1 as much as the other directions |
 | `speed_weight` | 4 | How much speed counts in the reward. With 4, being 10% faster than the movie counts like being 0.4 frames ahead |
 | `dev_weight` | 0 | How many frames the reward drops for every 100 map units from the line |

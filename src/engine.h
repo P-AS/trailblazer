@@ -41,6 +41,15 @@ typedef struct {
 } input_t;
 
 static volatile int g_frame; // frames played since power-on
+static int g_headless;       // set by go_headless()
+
+// The game calls this every frame to note where every object was, so that it can be drawn smoothly
+// between two frames. A search draws nothing, and the writes would make each savestate copy the
+// memory of every object in the stage.
+extern void __real_R_UpdateMobjInterpolators(void);
+void __wrap_R_UpdateMobjInterpolators(void) {
+    if (!g_headless) __real_R_UpdateMobjInterpolators();
+}
 
 // The time in seconds, for measuring how long something took. It asks the kernel directly, because
 // the usual clock_gettime() reads memory that snap_take() has made read-only.
@@ -114,6 +123,7 @@ static void start_game(const char *work) {
 // is reached, before the first savestate.
 static void go_headless(void) {
     files_own();
+    g_headless = 1;
     nodrawers = true;
     sound_disabled = true;
 }

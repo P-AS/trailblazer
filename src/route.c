@@ -20,6 +20,7 @@
 // finish, and the search ends there. The movie's own line is never dropped, so the result cannot be
 // slower than the movie.
 #include "line.h"
+#include "sleep.h"
 #include "presence.h"
 
 #define MAX_STEPS 400
@@ -37,6 +38,7 @@ typedef struct {
     long trials;
     double max_dev;
     int avoid_walls;
+    double awake;
 } options_t;
 
 // The result of one attempt. It holds only its own few inputs; the ones before are in its parent.
@@ -391,6 +393,7 @@ int main(int argc, char **argv) {
     opt.rounds = cfg_num(&config, "rounds", 1);
     opt.max_dev = cfg_num(&config, "max_dev", 500);
     opt.avoid_walls = cfg_num(&config, "avoid_walls", 0);
+    opt.awake = cfg_num(&config, "awake", 0);
     line_settings(&config);
     presence_start(&presence, cfg_str(&config, "discord", NULL));
     stage_name = cfg_str(&config, "discord_stage", NULL);
@@ -453,6 +456,10 @@ int main(int argc, char **argv) {
         printf("movie: finishes on frame %d (%d frames)\n", opt.start + frames, frames);
     }
     best_finish = opt.start + frames;
+    if (opt.awake > 0) {
+        int total, asleep = put_to_sleep(opt.awake, &total);
+        printf("asleep: %d of %d objects\n", asleep, total);
+    }
 
     // every round starts from the best line so far
     line_frame_t *new_line = shared_memory(sizeof *new_line * MAX_LINE);
